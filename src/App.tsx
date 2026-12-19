@@ -1,21 +1,42 @@
-import { Button } from "@/components/ui/button"
+import { useEffect, useState } from "react"
+
+import { AuthScreen } from "@/components/AuthScreen"
+import { ChatWorkspace } from "@/components/ChatWorkspace"
+import { scopeService } from "@/lib/scopeService"
+import type { UserProfile } from "@/types/scope"
 
 export function App() {
-  return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
+  const [user, setUser] = useState<UserProfile | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const unsub = scopeService.subscribeAuth((profile) => {
+      setUser(profile)
+      setLoading(false)
+    })
+    return unsub
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex size-6 items-center justify-center bg-primary font-heading text-xs font-bold text-primary-foreground">
+            S
+          </span>
+          <span className="font-mono text-xs text-muted-foreground">
+            Loading Scope...
+          </span>
         </div>
       </div>
-    </div>
-  )
+    )
+  }
+
+  if (!user) {
+    return <AuthScreen />
+  }
+
+  return <ChatWorkspace user={user} onUserUpdated={setUser} />
 }
 
 export default App

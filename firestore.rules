@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Username lookup for username + password sign-in and password reset
+    match /usernames/{usernameLower} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // User profiles & rolling 7-day upload tracking
+    match /users/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+
+      match /uploads/{uploadId} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.sizeBytes is number
+          && request.resource.data.sizeBytes > 0
+          && request.resource.data.sizeBytes <= 52428800;
+        allow update, delete: if false;
+      }
+    }
+
+    // 6-digit unique room code registry
+    match /roomCodes/{code} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && code.matches('^[0-9]{6}$');
+      allow update, delete: if false;
+    }
+
+    // Chat rooms
+    match /rooms/{roomId} {
+      // Public & Partially Public rooms are searchable; Private rooms readable by code/members
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0;
+      allow update: if isSignedIn() && (
+        resource.data.hostId == request.auth.uid ||
+        request.auth.uid in resource.data.memberIds ||
+        resource.data.visibility != 'partial'
+      );
+
+      // Join requests for Partially Public rooms
+      match /joinRequests/{requesterId} {
+        allow read: if isSignedIn() && (
+          request.auth.uid == requesterId ||
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid
+        );
+        allow create: if isSignedIn() && request.auth.uid == requesterId;
+        allow update: if isSignedIn()
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid;
+      }
+
+      // 7-day ephemeral messages (enable Firestore TTL policy on `expiresAt`)
+      match /messages/{messageId} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds
+          && resource.data.expiresAt > request.time;
+        allow create: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.expiresAt > request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

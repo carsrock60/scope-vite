@@ -1,21 +1,21 @@
-# React + TypeScript + Vite + shadcn/ui
+# Scope
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+Ephemeral chat rooms with unique 6-digit codes, three visibility tiers, 7-day automatic message expiration, and a 50 MB/week file upload allowance.
 
-## Adding components
-
-To add components to your app, run the following command:
+## Running Locally
 
 ```bash
-npx shadcn@latest add button
+npm install
+npm run dev
 ```
 
-This will place the ui components in the `src/components` directory.
+Without a `.env` file, Scope runs automatically in **Local Preview Mode** (using browser `localStorage`) so you can test every feature immediately.
 
-## Using components
+## Connecting Firebase
 
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button"
-```
+1. Create a Firebase project and enable:
+   - **Authentication**: Google (OAuth 2.0) and Email/Password providers.
+   - **Cloud Firestore**: Deploy `firestore.rules` and `firestore.indexes.json`.
+   - **Firebase Storage**: Deploy `storage.rules`.
+2. Copy `.env.example` to `.env` and paste your Firebase web app config values (`VITE_FIREBASE_*`).
+3. Enable **Firestore TTL** on the `expiresAt` field for both `messages` and `uploads` collection groups (included in `firestore.indexes.json`, or enable via Firebase Console → Firestore → Time-to-live). Scope also filters `expiresAt > now` in app code so expired messages disappear immediately even before Firestore's background TTL batch runs.
